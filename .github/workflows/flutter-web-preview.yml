@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/realtime-pitch-detection
+      - feature/fft-spectrogram
   workflow_dispatch:
 
 permissions:
