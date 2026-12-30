@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:pitchlab_lite/features/pitch_detection/data/microphone_pitch_service.dart';
@@ -27,6 +28,7 @@ class PitchDetectorController extends ChangeNotifier {
   }
 
   final MicrophonePitchService _service;
+  Stream<Float32List> get spectra => _service.spectra;
   StreamSubscription<PitchReading?>? _readingSubscription;
   StreamSubscription<PitchReading?>? _candidateSubscription;
 
