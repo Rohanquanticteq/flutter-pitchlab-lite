@@ -73,12 +73,12 @@ class MusicalSpectrum {
       if (b < a || b < c || b < 0.0015) continue;
       final denominator = a - 2 * b + c;
       final offset = denominator.abs() < 1e-12
-          ? 0.0 : (0.5 * (a - c) / denominator).clamp(-0.5, 0.5);
+          ? 0.0 : (0.5 * (a - c) / denominator).clamp(-0.5, 0.5).toDouble();
       final hz = (k + offset) * sampleRate / size;
       final midi = 69 + 12 * math.log(hz / 440) / math.ln2;
       final center = (midi % 12) * 12;
       final db = 20 * math.log(b) / math.ln10;
-      final strength = ((db + 56) / 48).clamp(0.0, 1.0);
+      final strength = ((db + 56) / 48).clamp(0.0, 1.0).toDouble();
       final spread = 1.2 + strength * 1.8;
       for (var d = -7; d <= 7; d++) {
         final row = (center.round() + d) % rows;
