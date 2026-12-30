@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'musical_spectrum.dart';
+import 'musical_spectrum.dart';
 
 import 'package:pitchlab_lite/features/pitch_detection/data/pitch_analysis_worker.dart';
 import 'package:pitchlab_lite/features/pitch_detection/data/stable_tone_gate.dart';
@@ -12,6 +14,15 @@ class MicrophonePitchService {
   static const int frameSampleCount = 2048;
   static const int _bytesPerSample = 2;
   static const int _frameByteCount = frameSampleCount * _bytesPerSample;
+
+  final _spectrum = MusicalSpectrum();
+  final _spectrumController = StreamController<Float32List>.broadcast();
+  Stream<Float32List> get spectra => _spectrumController.stream;
+
+  final MusicalSpectrum _spectrum = MusicalSpectrum();
+  final StreamController<Float32List> _spectrumController =
+      StreamController<Float32List>.broadcast();
+  Stream<Float32List> get spectra => _spectrumController.stream;
 
   final AudioRecorder _recorder = AudioRecorder();
   final PitchAnalysisWorker _analysisWorker = PitchAnalysisWorker();
@@ -69,6 +80,8 @@ class MicrophonePitchService {
 
     _frameOffset = 0;
     _stableToneGate.reset();
+    _spectrum.reset();
+    _spectrum.reset();
     _isRunning = true;
     _audioSubscription = stream.listen(
       _handleAudioChunk,
@@ -86,6 +99,8 @@ class MicrophonePitchService {
     _isRunning = false;
     _frameOffset = 0;
     _stableToneGate.reset();
+    _spectrum.reset();
+    _spectrum.reset();
     await _audioSubscription?.cancel();
     _audioSubscription = null;
     await _recorder.stop();
@@ -109,6 +124,8 @@ class MicrophonePitchService {
     await _recorder.dispose();
     await _readingController.close();
     await _candidateController.close();
+    await _spectrumController.close();
+    await _spectrumController.close();
   }
 
   void _handleAudioChunk(Uint8List chunk) {
@@ -132,6 +149,10 @@ class MicrophonePitchService {
       sourceOffset += copyLength;
 
       if (_frameOffset == _frameByteCount) {
+        _spectrum.addFrame(_frameBuffer, sampleRate, _spectrumController.add);
+        _spectrum.addFrame(_frameBuffer, sampleRate, (frame) {
+          if (!_spectrumController.isClosed) _spectrumController.add(frame);
+        });
         _analysisWorker.analyze(Uint8List.fromList(_frameBuffer), sampleRate);
         _frameOffset = 0;
       }
