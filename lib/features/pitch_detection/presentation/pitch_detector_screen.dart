@@ -1,8 +1,12 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:pitchlab_lite/features/pitch_detection/application/pitch_detector_controller.dart';
 import 'package:pitchlab_lite/features/pitch_detection/domain/pitch_reading.dart';
 import 'package:pitchlab_lite/features/pitch_detection/presentation/pitch_history_buffer.dart';
 import 'package:pitchlab_lite/features/pitch_detection/presentation/pitch_history_painter.dart';
+import 'package:pitchlab_lite/features/pitch_detection/presentation/musical_spectrogram_painter.dart';
 
 class PitchDetectorScreen extends StatefulWidget {
   const PitchDetectorScreen({super.key});
@@ -18,6 +22,10 @@ class _PitchDetectorScreenState extends State<PitchDetectorScreen>
   final PitchHistoryBuffer _history = PitchHistoryBuffer();
   final PitchHistoryBuffer _candidateHistory = PitchHistoryBuffer();
 
+  final List<SpectrumColumn> _spectrumHistory = [];
+  StreamSubscription<Float32List>? _spectrumSubscription;
+  bool _useSpectrum = true;
+
   PitchDetectorStatus? _lastStatus;
   PitchReading? _lastRecordedReading;
   PitchReading? _lastRecordedCandidate;
@@ -26,6 +34,12 @@ class _PitchDetectorScreenState extends State<PitchDetectorScreen>
   void initState() {
     super.initState();
     _controller = PitchDetectorController()..addListener(_onControllerChanged);
+    _spectrumSubscription = _controller.spectra.listen((energy) {
+      if (!mounted) return;
+      _spectrumHistory.add(SpectrumColumn(DateTime.now(), energy));
+      _spectrumHistory.removeWhere((column) =>
+          DateTime.now().difference(column.time) > const Duration(seconds: 8));
+    });
     _repaintTicker = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 1),
@@ -34,6 +48,7 @@ class _PitchDetectorScreenState extends State<PitchDetectorScreen>
 
   @override
   void dispose() {
+    unawaited(_spectrumSubscription?.cancel());
     _repaintTicker.dispose();
     _controller
       ..removeListener(_onControllerChanged)
@@ -70,6 +85,7 @@ class _PitchDetectorScreenState extends State<PitchDetectorScreen>
     if (_controller.status == PitchDetectorStatus.idle) {
       _history.clear();
       _candidateHistory.clear();
+      _spectrumHistory.clear();
       _lastRecordedReading = null;
       _lastRecordedCandidate = null;
     }
@@ -96,14 +112,28 @@ class _PitchDetectorScreenState extends State<PitchDetectorScreen>
                 _history.trim();
                 _candidateHistory.trim();
                 return CustomPaint(
-                  painter: PitchHistoryPainter(
-                    points: _history.points,
-                    candidatePoints: _candidateHistory.points,
-                    now: DateTime.now(),
-                    historyDuration: _history.historyDuration,
-                  ),
+                  painter: _useSpectrum
+                      ? MusicalSpectrogramPainter(
+                          columns: _spectrumHistory,
+                          now: DateTime.now(),
+                        )
+                      : PitchHistoryPainter(
+                          points: _history.points,
+                          candidatePoints: _candidateHistory.points,
+                          now: DateTime.now(),
+                          historyDuration: _history.historyDuration,
+                        ),
                 );
               },
+            ),
+            Positioned(
+              top: 10,
+              left: 60,
+              child: TextButton(
+                onPressed: () => setState(() => _useSpectrum = !_useSpectrum),
+                child: Text(_useSpectrum ? 'FFT spectrum' : 'YIN history',
+                    style: const TextStyle(color: Colors.white)),
+              ),
             ),
             Positioned(
               top: 10,
