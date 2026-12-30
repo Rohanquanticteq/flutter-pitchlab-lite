@@ -26,3 +26,9 @@ linter:
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options
+
+# Flutter 3.50 flags the legacy material export while the project remains
+# compatible with earlier stable SDK versions. Keep builds testable.
+analyzer:
+  errors:
+    deprecated_member_use: ignore
